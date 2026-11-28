@@ -1,6 +1,9 @@
 # Custom PDF models and upstream updates
 
-Reviewed against Dolibarr `23.0` commit `6b461ab5bd5` on 2026-10-31.
+Reviewed against Dolibarr `23.0` commit `ee0564ec341` on 2026-11-28.
+Cyan NoID synchronization passed after the upstream merge. Both Nautilus
+variants continue to inherit the Espadon header and contact handling.
+The latest integration evidence is recorded in `VANYOLAI_SESSION_BOOTSTRAP.md`.
 
 ## Integration and deployment state (2026-10-31)
 

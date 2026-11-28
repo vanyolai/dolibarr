@@ -29,17 +29,22 @@ Repository policy:
 git config pull.ff only
 ```
 
-## Latest integration checkpoint (2026-10-31)
+## Latest integration checkpoint (2026-11-28)
 
-- Official Dolibarr `23.0` baseline: `6b461ab5bd5`, integrated in production
-  by `a1443b5bcd5`.
-- Cyan NoID synchronization: source commit `510e5f4dbe` on
-  `fix/custom-pdf-upstream-23`, included in the production integration carrying
-  this checkpoint. Product references remain hidden.
-- Both Nautilus variants inherit the relevant Espadon header/contact fixes;
-  module subtrees and versions were not changed by this integration.
-- Source/drift checks and PHP 8.3 syntax checks passed. Live deployment is
-  authorized but unconfirmed; generated-PDF visual acceptance is pending.
+- Official Dolibarr `23.0` baseline: `ee0564ec341054f47b62e4a84b87a732c0895db5`.
+  This integration brings 253 upstream commits into the production line based
+  on `cf44cf3596` (previous upstream baseline `895c386325`).
+- The merge was conflict-free. The existing linked-document label customization
+  in `html.form.class.php` is preserved alongside the upstream fixes.
+- All 83 changed PHP files passed PHP 8.3 syntax checks. Cyan NoID source
+  synchronization passed. The integrated custom module and CDAV trees match
+  the previous production snapshots.
+- The full whitespace check reports trailing spaces inherited from upstream in
+  `.agents/skills/skill-doli-test-interactive/SKILL.md`,
+  `dev/build/docker-claude/README.md` and `dev/build/docker-vibe/README.md`.
+  The check passes when those three documentation files are excluded.
+- Database-backed application tests and generated-PDF visual acceptance are
+  pending. The operator's live checkout update awaits confirmation.
 - Details and rollout commands: `docs/VANYOLAI_PDF_MODELS.md`.
 - After future upstream integrations run
   `python3 dev/tools/test/check_cyan_noid_sync.py`; this is a manual checker,
