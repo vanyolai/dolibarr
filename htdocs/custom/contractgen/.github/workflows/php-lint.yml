@@ -1,0 +1,25 @@
+name: PHP lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+      - name: Lint PHP files
+        run: find . -type f -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+      - name: Language keys present in both languages
+        run: diff <(grep -oE '^[A-Za-z0-9_]+' langs/hu_HU/contractgen.lang | sort) <(grep -oE '^[A-Za-z0-9_]+' langs/en_US/contractgen.lang | sort)
+      - name: Bundled template is a valid ODT
+        run: |
+          unzip -p doctemplates/template_vallalkozasi_szerzodes.odt mimetype | grep -qx 'application/vnd.oasis.opendocument.text'
+          unzip -p doctemplates/template_vallalkozasi_szerzodes.odt content.xml | grep -q 'BEGIN payments'
