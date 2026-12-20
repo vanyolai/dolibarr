@@ -1582,7 +1582,7 @@ if (empty($reshook)) {
 
 				$object->model_pdf          = GETPOST('model');
 				$object->fk_project         = GETPOSTINT('projectid');
-				$object->cond_reglement_id	= (GETPOSTINT('type') == 3 ? 1 : GETPOST('cond_reglement_id'));
+				$object->cond_reglement_id	= ((GETPOSTINT('type') == Facture::TYPE_DEPOSIT && GETPOSTINT('cond_reglement_id') <= 0) ? 1 : GETPOSTINT('cond_reglement_id'));
 				$object->mode_reglement_id	= GETPOSTINT('mode_reglement_id');
 				$object->fk_account         = GETPOSTINT('fk_account');
 				$object->amount             = price2num(GETPOST('amount'));
@@ -1673,7 +1673,7 @@ if (empty($reshook)) {
 				$object->ref_customer		= GETPOST('ref_client');
 				$object->model_pdf          = GETPOST('model');
 				$object->fk_project			= GETPOSTINT('projectid');
-				$object->cond_reglement_id	= (GETPOSTINT('type') == 3 ? 1 : GETPOST('cond_reglement_id'));
+				$object->cond_reglement_id	= ((GETPOSTINT('type') == Facture::TYPE_DEPOSIT && GETPOSTINT('cond_reglement_id') <= 0) ? 1 : GETPOSTINT('cond_reglement_id'));
 				$object->mode_reglement_id	= GETPOSTINT('mode_reglement_id');
 				$object->fk_account         = GETPOSTINT('fk_account');
 				$object->amount             = price2num(GETPOST('amount'));
@@ -1691,7 +1691,7 @@ if (empty($reshook)) {
 				}
 
 				if (in_array($object->type, $retainedWarrantyInvoiceAvailableType)) {
-					$object->retained_warranty = GETPOSTINT('retained_warranty');
+					$object->retained_warranty = GETPOSTFLOAT('retained_warranty');
 					$object->retained_warranty_fk_cond_reglement = GETPOSTINT('retained_warranty_fk_cond_reglement');
 				} else {
 					$object->retained_warranty = 0;
@@ -2216,7 +2216,7 @@ if (empty($reshook)) {
 
 					// retained warranty
 					if (getDolGlobalString('INVOICE_USE_RETAINED_WARRANTY')) {
-						$retained_warranty = GETPOSTINT('retained_warranty');
+						$retained_warranty = GETPOSTFLOAT('retained_warranty');
 						if (price2num($retained_warranty) > 0) {
 							$object->retained_warranty = (float) price2num($retained_warranty);
 						}
@@ -2875,7 +2875,7 @@ if (empty($reshook)) {
 				}
 
 				// Insert line
-				$situation_percent = (GETPOSTISSET('progress') ? GETPOSTINT('progress') : 100);
+				$situation_percent = (GETPOSTISSET('progress') ? GETPOSTFLOAT('progress') : 100);
 
 				$result = $object->addline($desc, $pu_ht, (float) $qty, $tva_tx, $localtax1_tx, $localtax2_tx, $idprod, $remise_percent, $date_start, $date_end, 0, $info_bits, 0, $price_base_type, $pu_ttc, $type, min($rank, count($object->lines) + 1), $special_code, '', 0, GETPOSTINT('fk_parent_line'), (int) $fournprice, $buyingprice, $label, $array_options, $situation_percent, 0, $fk_unit, (float) $pu_ht_devise);
 
@@ -4529,7 +4529,7 @@ if ($action == 'create') {
 				$rwStyle = '';
 			}
 
-			$retained_warranty = GETPOSTINT('retained_warranty');
+			$retained_warranty = GETPOSTFLOAT('retained_warranty');
 			if (empty($retained_warranty)) {
 				if ($objectsrc !== null && property_exists($objectsrc, 'retained_warranty') && !empty($objectsrc->retained_warranty)) { // use previous situation value
 					// Facture->retained_warranty  (does not exist on Expedition)
@@ -5181,7 +5181,7 @@ if ($action == 'create') {
 			$arrayreasons[$close[2]['code']] = $close[2]['reason'];
 
 			// Create a form table
-			$formquestion = array('text' => $langs->trans("ConfirmCancelBillQuestion"), 0 => array('type' => 'radio', 'name' => 'close_code', 'label' => $langs->trans("Reason"), 'values' => $arrayreasons), 1 => array('type' => 'text', 'name' => 'close_note', 'label' => $langs->trans("Comment"), 'value' => '', 'morecss' => 'minwidth300'));
+			$formquestion = array('text' => $langs->trans("ConfirmCancelBillQuestion"), 0 => array('type' => 'radio', 'name' => 'close_code', 'label' => $langs->trans("Reason"), 'values' => $arrayreasons), 1 => array('type' => 'text', 'name' => 'close_note', 'moreattr' => 'maxlength="128"', 'label' => $langs->trans("Comment"), 'value' => '', 'morecss' => 'minwidth300'));
 
 			$formconfirm = $form->formconfirm($_SERVER['PHP_SELF'].'?facid='.$object->id, $langs->trans('CancelBill'), $langs->trans('ConfirmCancelBill', $object->ref), 'confirm_canceled', $formquestion, "yes", 1, 300);
 		}
@@ -5239,7 +5239,7 @@ if ($action == 'create') {
 		$formquestion = array(
 			'text' => $langs->trans("ConfirmClassifyPaidPartiallyQuestion"),
 			0 => array('type' => 'radio', 'name' => 'close_code', 'label' => '', 'values' => $arrayreasons),
-			1 => array('type' => 'text', 'name' => 'close_note', 'moreattr' => 'placeholder = "'.$langs->trans("Comment").'"', 'value' => '', 'morecss' => 'minwidth300'),
+			1 => array('type' => 'text', 'name' => 'close_note', 'moreattr' => 'placeholder = "'.$langs->trans("Comment").'" maxlength="128"', 'value' => '', 'morecss' => 'minwidth300'),
 			2 => array('type' => 'separator')
 		);
 		// Incomplete payment. We ask if reason = discount or other
@@ -6918,9 +6918,9 @@ if ($action == 'create') {
 
 			$htmltooltip = '';
 			if ($isErasable == -6) {
-				$htmltooltip = $langs->trans('DisabledBecauseAlreadySentByEmail');
-			} elseif ($isErasable == -5) {
 				$htmltooltip = $langs->trans('DisabledBecauseAlreadyPrintedOnce');
+			} elseif ($isErasable == -5) {
+				$htmltooltip = $langs->trans('DisabledBecauseAlreadySentByEmail');
 			} elseif ($isErasable == -4) {
 				$htmltooltip = $langs->trans('DisabledBecausePayments');
 			} elseif ($isErasable == -3) {

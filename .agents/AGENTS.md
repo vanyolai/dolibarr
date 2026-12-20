@@ -1,6 +1,6 @@
 # AGENTS.md (English Version)
 
-AGENTS.md version: 2.0 (any modification of this file must increase this version number)
+AGENTS.md version: 2.8 (any modification of this file must increase this version number)
 
 ## Objective
 
@@ -23,7 +23,7 @@ Every modification must respect:
 - Separate page actions in the `/* Actions */` section of the PHP code and the rendering part in the `/* Views */` section
 - Never use PHP native curl functions to call a GET or POST URL, but use instead the Dolibarr function getURLContent()
 - Never use PHP native exec functions to call a CLI, but use instead the Dolibarr method Utils->executeCLI()
-- Never use PHP native functions when Dolibarr provides wrappers: time()→dol_now(), strtolower()→dol_strtolower(), strtoupper()→dol_strtoupper(), strlen()→dol_strlen(), mktime()→dol_mktime(), getdate()→dol_getdate(), strtotime()→dol_stringtotime(), ucfirst()→dol_ucfirst(), ucwords()→dol_ucwords(), substr()→dol_substr(), basename()→dol_basename()
+- Never use PHP native functions when Dolibarr provides wrappers: time()→dol_now(), strtolower()→dol_strtolower(), strtoupper()→dol_strtoupper(), strlen()→dol_strlen(), mktime()→dol_mktime(), getdate()→dol_getdate(), strtotime()→dol_stringtotime(), ucfirst()→dol_ucfirst(), ucwords()→dol_ucwords(), substr()→dol_substr(), basename()→dol_basename() (only if the content may be non-ASCII, like a user-provided file name)
 - Use Dolibarr hooks whenever possible
 - Respect existing naming conventions
 - All database table names must use the `llx_` prefix
@@ -70,6 +70,7 @@ Before writing any code, the agent **must**:
 - Write short, readable, and testable functions
 - Avoid side effects
 - Prefer typed properties and return types when PHP version allows
+- Never index directly the return value of a function call, like `preg_split(...)[0]` or `explode(...)[1]`. Assign the result to a variable first, then index that variable
 - Loading and calling functions must be explicit to imported functions: Do not write dynamic closure functions, do not use `call_user_func` and `call_user_func_array` or `spl_autoload_functions`
 
 ---
@@ -205,7 +206,7 @@ Before writing any code, the agent **must**:
 - Use `dol_syslog()` for all logging (with appropriate log level: `LOG_DEBUG`, `LOG_WARNING`, `LOG_ERR`)
 - Do not leave `var_dump()`, `print_r()`, or `die()` in committed code
 - Use Dolibarr's `setEventMessages()` to display user-facing messages
-- Log files are called `dolibarr_*.log`
+- Log files are called `dolibarr*.log`
 
 ---
 
@@ -221,13 +222,14 @@ Before any modification, verify:
 - If making a major change or adding an important function, add or update PHPUnit test files into `test/phpunit/` (check to have the entry into file `test/phpunit/AllTests.php`).
 - If code validation with `phpstan` is expected, you must add the parameter `-a dev/build/phpstan/bootstrap_action.php` to the phpstan command line. For example:
 	`phpstan analyse --no-progress -a dev/build/phpstan/bootstrap_action.php  [list_of_modified_file.php ...]`
-- Do not validate the code with `phan` as it is too slow, except if it is explicitly requested. In this case, you must add the parameter `-k .phan/config.php -B dev/tools/phan/baseline.txt --quick` to the phan command line. For example:
-	`phan -k .phan/config.php -B dev/tools/phan/baseline.txt --minimum-target-php-version 7.2 [list_of_modified_file.php ...]`
+- Do not validate the code with `phan` as it is too slow, except if it is explicitly requested. In this case, you must add the parameter `-k .phan/config.php -B dev/tools/phan/baseline.txt --quick` to the phan command line, and always restrict the analysis to the modified files with the `-I` parameter (comma-separated list): files given as plain arguments are added to the project and the whole code base is analyzed, which takes too much memory and time. For example:
+	`phan -k .phan/config.php -B dev/tools/phan/baseline.txt --quick --no-progress-bar --minimum-target-php-version 7.2 -I FILE1,FILE2`
 
 ### Local Dolibarr Online test — Page Access
 
 You can find the URL of an online instance into file `htdocs/conf/conf.php` in parameter `$dolibarr_main_url_root`. 
 You can ignore and bypass the warning about HTTPS certificate. Ask the password if you need one without trying to get it from database.
+If the environment variables `DOL_CTI_ADMIN_PASSWORD` is defined, use it as password instead of asking it (never print the password value) and use `DOL_CTI_ADMIN_LOGIN` as login if defined, otherwise use `admin`.
 
 Dolibarr requires a CSRF token and a session cookie. To access any authenticated page:
 
@@ -235,7 +237,7 @@ Dolibarr requires a CSRF token and a session cookie. To access any authenticated
    - The CSRF token: extract the `name="token" value="..."` field from the HTML.
    - The session cookie: the `DOLSESSID_*` cookie set in the response headers.
 2. **POST the login form** to `index.php` with `token`, `username`, `password`, and `actionlogin=dologin`
-	- Ask the password if you need one (don't try to guess it from database).
+	- Use `DOL_CTI_ADMIN_LOGIN` or `admin` as login, and `DOL_CTI_ADMIN_PASSWORD` if defined, otherwise ask the password if you need one (don't try to guess it from database).
 	- Keep the cookie for subsequent requests.
 3. **Reuse the session cookie** on all subsequent page requests — the session is now authenticated.
 
@@ -244,9 +246,15 @@ Dolibarr requires a CSRF token and a session cookie. To access any authenticated
 ## Git Workflow
 
 - Never try to make commit or Pull request, except if it was explicitly requested. 
+- Before creating an issue or a Pull Request, read and follow the rules of `.github/CONTRIBUTING.md`.
+- If a git network operation (fetch, pull, push) fails with SSH (e.g. `Permission denied (publickey)`), try with HTTPS using the `gh` credentials, without changing the remote, e.g. `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push https://github.com/Dolibarr/dolibarr.git BRANCH:BRANCH`
 - Branch strategy:
     - One branch per major version (bug fixes only)
     - `develop` branch for both fixes and new features
+    - A bug fix PR must target `develop`, except for critical bugs (security, data integrity, very critical bugs of official visible features) which target the oldest version affected or detected
+    - Before making a bug fix PR on a stable branch, check that the bug is not already fixed in a more recent version. If yes, backport the fix with a cherry-pick instead of rewriting it. A bug fix PR on a stable branch that is not a backport of a commit already merged in a more recent version will be refused
+    - If the bug is not visible, not critical, or related to a hidden feature, a PR not on the `develop` branch may be refused
+- The last official release of a branch is the most recent tag reachable from this branch in its git repository (`git describe --tags --abbrev=0 origin/X.0`). The version of the code is `DOL_VERSION`, defined in `htdocs/filefunc.inc.php` (or `htdocs/version.inc.php` for versions >= 23).
 - Commit message format: `TYPE: #issueNumber Short description`
     - TYPE: `NEW`, `FIX`, `CLOSE`, `QUAL`, `PERF`, `UXUI` (uppercase, so it appears in the ChangeLog)
     - Example: `FIX #1234 Correct VAT calculation on credit notes`
